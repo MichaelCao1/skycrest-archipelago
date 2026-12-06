@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Skycrest Archipelago</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23435b96'/%3E%3Cstop offset='55%25' stop-color='%23e8a66a'/%3E%3Cstop offset='100%25' stop-color='%23f7d894'/%3E%3C/linearGradient%3E%3ClinearGradient id='crys' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23fff8e6'/%3E%3Cstop offset='50%25' stop-color='%236ce8ff'/%3E%3Cstop offset='100%25' stop-color='%23ffd470'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23sky)'/%3E%3Cpolygon points='32,8 40,21 32,33 24,21' fill='url(%23crys)' stroke='%23fffaf0' stroke-width='1.5'/%3E%3Cellipse cx='32' cy='41' rx='21' ry='6.2' fill='%234ca96c'/%3E%3Cpolygon points='13,42 51,42 38,57 32,60 25,56' fill='%238c674f'/%3E%3Cpolygon points='20,42 44,42 32,58' fill='%2362493d' opacity='0.65'/%3E%3C/svg%3E"
+  />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --pill-bg: rgba(14, 19, 32, 0.44);
+      --pill-bg-hover: rgba(20, 27, 46, 0.66);
+      --panel-bg: rgba(14, 19, 32, 0.82);
+      --modal-bg: rgba(13, 18, 31, 0.90);
+      --hairline: rgba(255, 245, 224, 0.22);
+      --hairline-strong: rgba(255, 245, 224, 0.42);
+      --text-primary: #fffaf0;
+      --text-secondary: #e8e0cf;
+      --text-muted: #c2bba8;
+      --accent-gold: #ffd97d;
+      --accent-cyan: #72e8ff;
+      --accent-emerald: #63ebb0;
+      --accent-amber: #fbbf24;
+      --accent-coral: #f87171;
+      --shadow-text: 0 1px 3px rgba(6, 10, 20, 0.72);
+      --shadow-pill: 0 4px 16px rgba(6, 10, 20, 0.28);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, sans-serif;
+      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141a2b;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* ---- Startup Pre-Bake Progress Overlay ---- */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 35%, #2b3556 0%, #192038 58%, #101526 100%);
+      transition: opacity 0.42s ease, visibility 0.42s ease;
+    }
+
+    #loading-screen.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #loading-screen.is-done {
+      display: none;
+    }
+
+    .loading-card {
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .loading-emblem {
+      font-size: 22px;
+      color: var(--accent-gold);
+      letter-spacing: 0.14em;
+      text-shadow: 0 2px 12px rgba(255, 217, 125, 0.35);
+    }
+
+    .loading-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      color: #fff6e5;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .loading-bar-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 245, 224, 0.16);
+      border: 1px solid rgba(255, 245, 224, 0.22);
+      overflow: hidden;
+    }
+
+    #loading-bar-fill {
+      width: 4%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f5b963 0%, #ffe6a3 60%, #9ceeff 100%);
+      transition: width 0.16s ease-out;
+    }
+
+    .loading-meta {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #dfd6c3;
+      letter-spacing: 0.02em;
+    }
+
+    #loading-percent {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-gold);
+      font-weight: 700;
+    }
+
+    /* ---- Minimal Cinema Entry Overlay (auto-fades on first move/input) ---- */
+    #title-hint {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      z-index: 12;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+      max-width: calc(100vw - 24px);
+      transition: opacity 0.55s ease, transform 0.55s ease, visibility 0.55s ease;
+    }
+
+    #title-hint.is-dismissed {
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(-50%) translateY(10px);
+    }
+
+    #title-hint-heading {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 30px;
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      color: #fff9ec;
+      text-shadow: 0 2px 14px rgba(10, 14, 28, 0.72), 0 1px 3px rgba(10, 14, 28, 0.85);
+    }
+
+    #title-hint-keys {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--hairline);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text-secondary);
+      text-shadow: var(--shadow-text);
+      line-height: 1.4;
+    }
+
+    #title-hint-keys .hint-key {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    /* ---- Lightweight Unobstructed HUD Shell (>= 95% clear viewport) ---- */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      max-width: 100vw;
+      height: 100%;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding: 12px 14px;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .cinema-pill {
+      background: var(--pill-bg);
+      border: 1px solid var(--hairline);
+      box-shadow: var(--shadow-pill);
+      color: var(--text-primary);
+      text-shadow: var(--shadow-text);
+    }
+
+    #hud-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .hud-stats-row,
+    .hud-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 34px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    button.hud-pill {
+      cursor: pointer;
+      font-family: inherit;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button.hud-pill:hover {
+      background: var(--pill-bg-hover);
+      border-color: var(--hairline-strong);
+    }
+
+    button.hud-pill:active {
+      transform: scale(0.97);
+    }
+
+    button.hud-pill:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 1px;
+    }
+
+    .pill-icon {
+      font-size: 13px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .pill-metric {
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    .kbd-hint {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: rgba(255, 245, 224, 0.12);
+      border: 1px solid rgba(255, 245, 224, 0.18);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1;
+    }
+
+    /* Timer states */
+    #hud-timer-pill {
+      min-width: 84px;
+    }
+
+    #hud-timer-value {
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    #hud-timer-pill[data-state="running"] {
+      border-color: rgba(114, 232, 255, 0.55);
+    }
+
+    #hud-timer-pill[data-state="warning"] {
+      border-color: rgba(251, 191, 36, 0.78);
+      background: rgba(58, 38, 12, 0.68);
+      color: #fef3c7;
+    }
+
+    #hud-timer-pill[data-state="warning"] #hud-timer-value {
+      color: var(--accent-amber);
+    }
+
+    #hud-timer-pill[data-state="urgent"] {
+      border-color: rgba(248, 113, 113, 0.85);
+      background: rgba(68, 16, 22, 0.76);
+      color: #fee2e2;
+      animation: timerPulse 0.7s ease-in-out infinite;
+    }
+
+    #hud-timer-pill[data-state="urgent"] #hud-timer-value {
+      color: #fca5a5;
+    }
+
+    #hud-timer-pill[data-state="completed"] {
+      border-color: rgba(99, 235, 176, 0.78);
+      background: rgba(10, 44, 34, 0.72);
+    }
+
+    #hud-timer-pill[data-state="completed"] #hud-timer-value {
+      color: var(--accent-emerald);
+    }
+
+    #hud-timer-pill[data-state="expired"] {
+      border-color: rgba(248, 113, 113, 0.72);
+      background: rgba(62, 16, 22, 0.74);
+    }
+
+    @keyframes timerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    #hud-crystals-pill .pill-icon {
+      color: var(--accent-cyan);
+    }
+
+    #hud-rings-pill .pill-icon {
+      color: var(--accent-gold);
+    }
+
+    #btn-leaderboard[aria-expanded="true"] {
+      border-color: rgba(255, 217, 125, 0.6);
+      background: rgba(24, 32, 54, 0.72);
+    }
+
+    #btn-mute[data-muted="true"] {
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+    }
+
+    /* Middle layer: centered ephemeral toast + collapsible corner leaderboard drawer */
+    .hud-middle-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      position: relative;
+      width: 100%;
+    }
+
+    #hud-toast {
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+    }
+
+    #hud-toast.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #hud-toast[data-tone="crystal"] {
+      border-color: rgba(114, 232, 255, 0.65);
+      color: #e6f9ff;
+    }
+
+    #hud-toast[data-tone="ring"] {
+      border-color: rgba(99, 235, 176, 0.7);
+      color: #d8ffec;
+    }
+
+    #hud-toast[data-tone="sky"] {
+      border-color: rgba(255, 217, 125, 0.65);
+      color: #fff5d6;
+    }
+
+    /* Collapsible Best Times Corner Drawer */
+    #leaderboard-panel {
+      pointer-events: auto;
+      width: 248px;
+      max-width: 100%;
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: var(--panel-bg);
+      border: 1px solid var(--hairline);
+      box-shadow: 0 12px 32px rgba(5, 9, 18, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #leaderboard-panel.is-hidden {
+      display: none;
+    }
+
+    .leaderboard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 245, 224, 0.14);
+    }
+
+    .leaderboard-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .leaderboard-close-btn {
+      background: rgba(255, 245, 224, 0.1);
+      border: 1px solid rgba(255, 245, 224, 0.2);
+      color: var(--text-primary);
+      border-radius: 7px;
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .leaderboard-close-btn:hover {
+      background: rgba(255, 245, 224, 0.2);
+    }
+
+    .leaderboard-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .leaderboard-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(255, 245, 224, 0.06);
+      border: 1px solid rgba(255, 245, 224, 0.09);
+      font-size: 12px;
+    }
+
+    .leaderboard-row.is-best {
+      background: rgba(255, 217, 125, 0.14);
+      border-color: rgba(255, 217, 125, 0.36);
+    }
+
+    .lb-rank {
+      font-weight: 800;
+      color: var(--accent-gold);
+      min-width: 22px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lb-time {
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .lb-meta {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .leaderboard-empty {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      padding: 2px;
+    }
+
+    /* ---- Victory / Time's Up Minimal Cinema Modal ---- */
+    #game-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(10, 14, 24, 0.58);
+    }
+
+    #game-overlay.is-hidden {
+      display: none;
+    }
+
+    #overlay-card {
+      width: 100%;
+      max-width: 400px;
+      border-radius: 18px;
+      padding: 22px 20px;
+      background: var(--modal-bg);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: 0 22px 56px rgba(4, 7, 14, 0.62);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    #overlay-badge {
+      align-self: center;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(99, 235, 176, 0.18);
+      border: 1px solid rgba(99, 235, 176, 0.5);
+      color: #b7fce0;
+    }
+
+    #game-overlay[data-mode="timeout"] #overlay-badge {
+      background: rgba(248, 113, 113, 0.18);
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #fecaca;
+    }
+
+    #overlay-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 25px;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+    }
+
+    #overlay-subtitle {
+      margin: -6px 0 0;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    #overlay-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .overlay-stat {
+      padding: 9px 6px;
+      border-radius: 12px;
+      background: rgba(255, 245, 224, 0.06);
+      border: 1px solid rgba(255, 245, 224, 0.13);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .overlay-stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .overlay-stat-value {
+      font-size: 17px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    #overlay-leaderboard-wrap {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 245, 224, 0.04);
+      border: 1px solid rgba(255, 245, 224, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .overlay-lb-heading {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    #btn-play-again {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 226, 156, 0.65);
+      background: linear-gradient(135deg, #d98a3c 0%, #3ca69a 100%);
+      color: #fffdf7;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(8, 12, 24, 0.4);
+      transition: transform 0.12s ease, filter 0.14s ease;
+    }
+
+    #btn-play-again:hover {
+      filter: brightness(1.08);
+    }
+
+    #btn-play-again:active {
+      transform: scale(0.98);
+    }
+
+    /* ---- 390px Mobile Mastery (ZERO overflow, ZERO overlap, >= 90% open viewport) ---- */
+    @media (max-width: 600px) {
+      #hud-root {
+        padding: 8px;
+        gap: 6px;
+      }
+
+      #hud-top-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        width: 100%;
+      }
+
+      .hud-stats-row {
+        display: grid;
+        grid-template-columns: 1.25fr 0.9fr 0.9fr;
+        gap: 6px;
+        width: 100%;
+      }
+
+      .hud-actions-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 36px 36px 36px;
+        gap: 5px;
+        width: 100%;
+      }
+
+      .hud-pill {
+        min-height: 34px;
+        padding: 5px 8px;
+        border-radius: 10px;
+        font-size: 12px;
+        gap: 4px;
+      }
+
+      #hud-timer-pill {
+        min-width: 0;
+      }
+
+      #hud-timer-value,
+      .pill-metric {
+        font-size: 14px;
+      }
+
+      .kbd-hint,
+      .desktop-only-label {
+        display: none;
+      }
+
+      #btn-sky-preset {
+        justify-content: flex-start;
+        padding: 5px 9px;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      #hud-sky-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      #btn-camera-mode {
+        padding: 5px 8px;
+      }
+
+      #btn-leaderboard,
+      #btn-mute,
+      #btn-reset {
+        width: 36px;
+        padding: 5px 0;
+      }
+
+      #leaderboard-panel {
+        width: 100%;
+        padding: 10px 12px;
+      }
+
+      #title-hint {
+        bottom: 18px;
+        width: calc(100vw - 24px);
+      }
+
+      #title-hint-heading {
+        font-size: 22px;
+      }
+
+      #title-hint-keys {
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 12px;
+      }
+
+      #overlay-card {
+        padding: 18px 16px;
+      }
+
+      #overlay-title {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Skycrest Archipelago 3D Canvas"></canvas>
+
+  <!-- Startup Pre-Bake Progress Overlay -->
+  <div id="loading-screen" role="status" aria-live="polite" aria-label="Preparing Skycrest Archipelago">
+    <div class="loading-card">
+      <div class="loading-emblem" aria-hidden="true">✦</div>
+      <h1 class="loading-title">Skycrest Archipelago</h1>
+      <div class="loading-bar-track" aria-hidden="true">
+        <div id="loading-bar-fill"></div>
+      </div>
+      <div class="loading-meta">
+        <span id="loading-stage">Preparing painterly canvas…</span>
+        <span id="loading-percent">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Cinema Entry Title & Key Hint (auto-fades on first movement/input) -->
+  <div id="title-hint" aria-hidden="true">
+    <div id="title-hint-heading">Skycrest Archipelago</div>
+    <div id="title-hint-keys">
+      <span class="hint-key">WASD</span> Move ·
+      <span class="hint-key">Shift</span> Sprint/Dive ·
+      <span class="hint-key">Space</span> Jump &amp; Glide ·
+      <span class="hint-key">Drag</span> Look ·
+      <span class="hint-key">T</span> Sky ·
+      <span class="hint-key">C</span> Cam ·
+      <span class="hint-key">R</span> Reset
+    </div>
+  </div>
+
+  <!-- Unobstructed Minimal Cinema HUD -->
+  <div id="hud-root">
+    <header id="hud-top-bar" aria-label="Game HUD">
+      <div class="hud-stats-row">
+        <button
+          id="hud-timer-pill"
+          class="hud-pill cinema-pill"
+          type="button"
+          data-state="idle"
+          title="60-second challenge countdown (starts when you move or click)"
+          aria-label="Countdown timer"
+        >
+          <span class="pill-icon" aria-hidden="true">⏱</span>
+          <span id="hud-timer-value">60.0s</span>
+        </button>
+
+        <div
+          id="hud-crystals-pill"
+          class="hud-pill cinema-pill"
+          title="Glowing crystals collected"
+          aria-label="Crystals collected"
+        >
+          <span class="pill-icon" aria-hidden="true">◆</span>
+          <span id="hud-crystals-value" class="pill-metric">0/8</span>
+        </div>
+
+        <div
+          id="hud-rings-pill"
+          class="hud-pill cinema-pill"
+          title="Floating sky rings flown through"
+          aria-label="Sky rings passed"
+        >
+          <span class="pill-icon" aria-hidden="true">◎</span>
+          <span id="hud-rings-value" class="pill-metric">0/6</span>
+        </div>
+      </div>
+
+      <div class="hud-actions-row">
+        <button
+          id="btn-sky-preset"
+          class="hud-pill cinema-pill"
+          type="button"
+          title="Cycle Sky Preset (T)"
+        >
+          <span id="hud-sky-icon" class="pill-icon" aria-hidden="true">☀</span>
+          <span id="hud-sky-label">Golden Hour</span>
+          <span class="kbd-hint" aria-hidden="true">T</span>
+        </button>
+
+        <button
+          id="btn-camera-mode"
+          class="hud-pill cinema-pill"
+          type="button"
+          title="Toggle Camera Mode (C)"
+        >
+          <span class="pill-icon" aria-hidden="true">🎥</span>
+          <span id="hud-camera-label">Follow</span>
+          <span class="kbd-hint" aria-hidden="true">C</span>
+        </button>
+
+        <button
+          id="btn-leaderboard"
+          class="hud-pill cinema-pill"
+          type="button"
+          aria-expanded="false"
+          aria-controls="leaderboard-panel"
+          title="Toggle Best Times Leaderboard"
+          aria-label="Toggle Best Times Leaderboard"
+        >
+          <span class="pill-icon" aria-hidden="true">🏆</span>
+          <span class="desktop-only-label">Best</span>
+        </button>
+
+        <button
+          id="btn-mute"
+          class="hud-pill cinema-pill"
+          type="button"
+          data-muted="false"
+          title="Toggle Audio Mute (M)"
+          aria-label="Mute or unmute audio"
+        >
+          <span id="hud-mute-icon" class="pill-icon" aria-hidden="true">🔊</span>
+          <span class="kbd-hint" aria-hidden="true">M</span>
+        </button>
+
+        <button
+          id="btn-reset"
+          class="hud-pill cinema-pill"
+          type="button"
+          title="Reset Run (R)"
+          aria-label="Reset run"
+        >
+          <span class="pill-icon" aria-hidden="true">↺</span>
+          <span class="kbd-hint" aria-hidden="true">R</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="hud-middle-area">
+      <div id="hud-toast" class="cinema-pill" role="status" aria-live="polite"></div>
+
+      <aside id="leaderboard-panel" class="is-hidden" aria-label="Best Times Leaderboard">
+        <div class="leaderboard-header">
+          <div class="leaderboard-title">
+            <span aria-hidden="true">🏆</span>
+            <span>Best Times (Top 5)</span>
+          </div>
+          <button
+            id="btn-leaderboard-close"
+            class="leaderboard-close-btn"
+            type="button"
+            aria-label="Collapse Best Times"
+            title="Collapse"
+          >×</button>
+        </div>
+        <ol id="leaderboard-list" class="leaderboard-list"></ol>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Minimal Victory / Time's Up Overlay -->
+  <div id="game-overlay" class="is-hidden" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+    <div id="overlay-card">
+      <span id="overlay-badge">Archipelago Cleared</span>
+      <h2 id="overlay-title">Skycrest Conquered</h2>
+      <p id="overlay-subtitle">All 8 glowing crystals gathered.</p>
+
+      <div id="overlay-stats">
+        <div class="overlay-stat">
+          <span class="overlay-stat-label">Time</span>
+          <span id="overlay-stat-time" class="overlay-stat-value">0.0s</span>
+        </div>
+        <div class="overlay-stat">
+          <span class="overlay-stat-label">Crystals</span>
+          <span id="overlay-stat-crystals" class="overlay-stat-value">8/8</span>
+        </div>
+        <div class="overlay-stat">
+          <span class="overlay-stat-label">Rings</span>
+          <span id="overlay-stat-rings" class="overlay-stat-value">0/6</span>
+        </div>
+      </div>
+
+      <div id="overlay-leaderboard-wrap">
+        <div class="overlay-lb-heading">Top 5 Best Times</div>
+        <ol id="overlay-leaderboard-list" class="leaderboard-list"></ol>
+      </div>
+
+      <button id="btn-play-again" type="button">Fly Again (R)</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
